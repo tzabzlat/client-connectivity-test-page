@@ -210,6 +210,26 @@
   /* WS */
   .ws-result { font-family: var(--mono); font-size: 11px; line-height: 1.6; }
 
+  /* Ping */
+  .ping-item {
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .ping-item:last-child { border-bottom: none; }
+  .ping-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  .ping-detail {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+    padding-left: 12px;
+  }
+
   /* Stability */
   .stab-row {
     display: flex;
@@ -303,6 +323,21 @@
     </div>
   </div>
 
+  <!-- Ping -->
+  <div class="card card-full">
+    <div class="card-label">Ping</div>
+    <div id="pingList">
+      <div class="ping-item">
+        <div class="ping-head"><span class="dot" id="dotPingPrimary"></span><span class="srv-name">primary.my-lessons.ru</span><span class="srv-status" id="sPingPrimary">—</span></div>
+        <div class="ping-detail" id="dPingPrimary">—</div>
+      </div>
+      <div class="ping-item">
+        <div class="ping-head"><span class="dot" id="dotPingSecondary"></span><span class="srv-name">secondary.my-lessons.ru</span><span class="srv-status" id="sPingSecondary">—</span></div>
+        <div class="ping-detail" id="dPingSecondary">—</div>
+      </div>
+    </div>
+  </div>
+
   <!-- Stability -->
   <div class="card card-full">
     <div class="card-label">3× my-lessons.ru</div>
@@ -359,7 +394,7 @@
 
 </div>
 
-<div class="footer">test.my-lessons.ru — v1.0.1</div>
+<div class="footer">test.my-lessons.ru — v1.0.2</div>
 
 <script>
 const TIMEOUT_PING = 10000;
@@ -445,6 +480,55 @@ async function checkExternal(url, dotId, statusId) {
   }
 }
 
+async function pingHost(url, dotId, statusId, detailId, count = 5) {
+  setDot(dotId, 'loading');
+  const statusEl = document.getElementById(statusId);
+  const detailEl = document.getElementById(detailId);
+  statusEl.textContent = '0/' + count;
+  detailEl.textContent = '...';
+
+  let coldMs = null;
+  const warm = [];
+  let okCount = 0;
+  let lastErr = '';
+
+  for (let i = 0; i < count; i++) {
+    const r = await fetchTimed(url + '?_=' + Date.now() + '_' + i, {}, TIMEOUT_PING);
+    if (r.ok) {
+      okCount++;
+      if (i === 0) coldMs = r.ms;
+      else warm.push(r.ms);
+    } else {
+      lastErr = r.error || ('HTTP ' + r.status);
+    }
+    statusEl.textContent = (i + 1) + '/' + count;
+  }
+
+  if (okCount === 0) {
+    setDot(dotId, 'fail');
+    statusEl.textContent = '0/' + count;
+    statusEl.style.color = 'var(--red)';
+    detailEl.textContent = lastErr || 'fail';
+    detailEl.style.color = 'var(--red)';
+    return;
+  }
+
+  const samples = warm.length ? warm : [coldMs];
+  const avg = samples.reduce((a, b) => a + b, 0) / samples.length;
+  const min = Math.min(...samples);
+  const max = Math.max(...samples);
+
+  setDot(dotId, okCount === count ? 'ok' : 'warn');
+  statusEl.textContent = fmt(avg) + ' · ' + okCount + '/' + count;
+  const coldStr = coldMs !== null ? fmt(coldMs) : 'fail';
+  detailEl.textContent = 'cold ' + coldStr + ' · min ' + fmt(min) + ' · max ' + fmt(max);
+}
+
+async function checkPingPair() {
+  await pingHost('https://primary.my-lessons.ru/ping', 'dotPingPrimary', 'sPingPrimary', 'dPingPrimary');
+  await pingHost('https://secondary.my-lessons.ru/ping', 'dotPingSecondary', 'sPingSecondary', 'dPingSecondary');
+}
+
 async function checkStability() {
   const MAX = 3000; // max bar width reference
   for (let i = 0; i < 3; i++) {
@@ -513,7 +597,7 @@ async function checkResources() {
 
 function showResourceTiming() {
   // find the first successful my-lessons.ru entry
-  const entries = performance.getEntriesByType('resource').filter(e => e.name.includes('my-lessons.ru'));
+  const entries = performance.getEntriesByType('resource').filter(e => e.name.startsWith('https://my-lessons.ru/'));
   if (!entries.length) {
     document.getElementById('timingNums').textContent = 'Нет данных Resource Timing';
     return;
@@ -683,7 +767,7 @@ async function runAll() {
   }, 1000);
 
   // Reset styles
-  document.querySelectorAll('.srv-status, .stab-time').forEach(el => el.style.color = '');
+  document.querySelectorAll('.srv-status, .stab-time, .ping-detail').forEach(el => el.style.color = '');
 
   document.getElementById('ts').textContent = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
@@ -699,6 +783,7 @@ async function runAll() {
     checkExternal('https://ya.ru/favicon.ico', 'dotYa', 'sYa'),
   ]);
 
+  await checkPingPair();
   await checkStability();
   await checkResources();
   showResourceTiming();

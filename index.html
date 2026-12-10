@@ -335,6 +335,10 @@
         <div class="ping-head"><span class="dot" id="dotPingSecondary"></span><span class="srv-name">secondary.my-lessons.ru</span><span class="srv-status" id="sPingSecondary">—</span></div>
         <div class="ping-detail" id="dPingSecondary">—</div>
       </div>
+      <div class="ping-item">
+        <div class="ping-head"><span class="dot" id="dotPingTertiary"></span><span class="srv-name">tertiary.my-lessons.ru</span><span class="srv-status" id="sPingTertiary">—</span></div>
+        <div class="ping-detail" id="dPingTertiary">—</div>
+      </div>
     </div>
   </div>
 
@@ -394,7 +398,7 @@
 
 </div>
 
-<div class="footer">test.my-lessons.ru — v1.0.2</div>
+<div class="footer">test.my-lessons.ru — v1.0.3</div>
 
 <script>
 const TIMEOUT_PING = 10000;
@@ -527,6 +531,7 @@ async function pingHost(url, dotId, statusId, detailId, count = 5) {
 async function checkPingPair() {
   await pingHost('https://primary.my-lessons.ru/ping', 'dotPingPrimary', 'sPingPrimary', 'dPingPrimary');
   await pingHost('https://secondary.my-lessons.ru/ping', 'dotPingSecondary', 'sPingSecondary', 'dPingSecondary');
+  await pingHost('https://tertiary.my-lessons.ru/ping', 'dotPingTertiary', 'sPingTertiary', 'dPingTertiary');
 }
 
 async function checkStability() {
